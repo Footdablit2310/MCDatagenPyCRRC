@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "MCDatagenPy"
-version = "0.0.0.1"
-description = "A fast, zero-dependency Python alternative to Minecraft 1.21.1's built-in datagen."
+version = "0.1.0"
+description = "A zero-runtime-dependency Python library for generating Minecraft 1.21.1 resources and CRRRC behaviour definitions."
 readme = "README.md"
 requires-python = ">=3.13"
 license = { text = "MIT" }
@@ -21,6 +21,9 @@ classifiers = [
     "Topic :: Games/Entertainment",
     "Topic :: Software Development :: Code Generators",
 ]
+
+[project.scripts]
+mc-datagen-py = "mc_datagen_py.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/Footdablit2310/MCDatagenPy"
