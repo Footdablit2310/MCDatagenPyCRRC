@@ -19,7 +19,12 @@ class DatagenProject:
         namespace, path = split_location(location, default_namespace=self.namespace)
         if not folder or folder.startswith("/") or ".." in Path(folder).parts:
             raise ValueError(f"Unsafe resource folder: {folder!r}")
-        return self.root / folder / namespace / (path + extension)
+        parts = Path(folder).parts
+        if not parts or parts[0] not in {"assets", "data"}:
+            raise ValueError("Resource folder must start with 'assets' or 'data'")
+        if any(part in {"", ".", ".."} for part in parts):
+            raise ValueError(f"Unsafe resource folder: {folder!r}")
+        return self.root / parts[0] / namespace / Path(*parts[1:]) / (path + extension)
 
     def write_json(self, folder: str, location: str, data: Any, *, overwrite: bool = False) -> Path:
         target = self.resource_path(folder, location)
