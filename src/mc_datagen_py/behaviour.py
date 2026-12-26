@@ -25,10 +25,17 @@ class Value:
     @staticmethod
     def null(): return Value("NULL")
     @staticmethod
-    def input(identifier: str): return Value("INPUT", identifier)
+    def input(identifier: str):
+        if not isinstance(identifier, str) or not identifier: raise ValueError("Input ID must be non-empty")
+        return Value("INPUT", identifier)
     def json(self) -> dict:
         if self.type == "NULL": return {"TYPE": "NULL"}
         if self.type == "INPUT": return {"TYPE": "INPUT", "ID": self.value}
+        if self.type == "BOOLEAN" and not isinstance(self.value, bool): raise TypeError("BOOLEAN value must be bool")
+        if self.type == "INTEGER" and (not isinstance(self.value, int) or isinstance(self.value, bool)): raise TypeError("INTEGER value must be int")
+        if self.type == "DECIMAL" and (not isinstance(self.value, (int, float)) or isinstance(self.value, bool) or not __import__("math").isfinite(self.value)): raise ValueError("DECIMAL value must be finite")
+        if self.type == "STRING" and not isinstance(self.value, str): raise TypeError("STRING value must be str")
+        if self.type not in {"BOOLEAN", "INTEGER", "DECIMAL", "STRING"}: raise ValueError(f"Unknown value type: {self.type}")
         return {"TYPE": self.type, "VALUE": self.value}
 
 @dataclass(frozen=True)
@@ -117,8 +124,11 @@ class StateMachine:
         states = tuple(states)
         ids = [s.id for s in states]
         if not id or not initial_state: raise ValueError("Machine ID and initial state are required")
+        if not states or len(states) > 128: raise ValueError("A state machine must contain 1..128 states")
         if len(ids) != len(set(ids)): raise ValueError(f"Duplicate state in machine {id}")
         if initial_state not in ids: raise ValueError(f"Initial state {initial_state!r} is not declared")
+        if any(len(state.transitions) > 128 for state in states):
+            raise ValueError("A state may contain at most 128 transitions")
         known = set(ids)
         for state in states:
             for transition in state.transitions:
@@ -151,13 +161,19 @@ class Behaviour:
         return result
     def validate(self, *, known_inputs: set[str] | None = None, known_actions: set[str] | None = None):
         machines = self.state_machines
+        if len(machines) > 32: raise ValueError("A behaviour may contain at most 32 state machines")
         if len({m.id for m in machines}) != len(machines): raise ValueError("Duplicate state-machine ID")
-        for statement in (*self.on_tick, *self.on_neighbour_changed): _validate_statement(statement, 1)
+        for statements in (self.on_tick, self.on_neighbour_changed):
+            if len(statements) > MAX_STATEMENTS: raise ValueError(f"A statement list may contain at most {MAX_STATEMENTS} entries")
+            counter = [0]
+            for statement in statements: _validate_statement(statement, 1, counter)
         for machine in machines:
             for state in machine.states:
                 for transition in state.transitions:
                     _validate_condition(transition.condition, 1)
-                    for action in transition.actions: _validate_statement(action, 1)
+                    if len(transition.actions) > MAX_STATEMENTS: raise ValueError("Too many transition actions")
+                    counter = [0]
+                    for action in transition.actions: _validate_statement(action, 1, counter)
         if known_inputs is not None or known_actions is not None:
             for input_id in _input_references(self.to_json()):
                 if known_inputs is not None and not (input_id in known_inputs or input_id.startswith(("variable:", "timer_remaining:"))):
@@ -178,12 +194,19 @@ def _validate_condition(condition: Condition, depth: int):
     elif condition.type in COMPARE or condition.type in {"IS_NULL","IS_NOT_NULL"}: return
     else: raise ValueError(f"Unknown condition type: {condition.type}")
 
-def _validate_statement(statement: Any, depth: int):
+def _validate_statement(statement: Any, depth: int, counter: list[int]):
     if depth > MAX_DEPTH: raise ValueError(f"Statement nesting exceeds {MAX_DEPTH}")
+    counter[0] += 1
+    if counter[0] > MAX_STATEMENTS: raise ValueError(f"Statement tree exceeds {MAX_STATEMENTS} nodes")
     if isinstance(statement, If):
         _validate_condition(statement.condition, depth+1)
-        for child in (*statement.then, *statement.otherwise): _validate_statement(child, depth+1)
-    elif not isinstance(statement, Action): raise TypeError(f"Invalid statement: {statement!r}")
+        for child in (*statement.then, *statement.otherwise): _validate_statement(child, depth+1, counter)
+    elif isinstance(statement, Action):
+        if not statement.id: raise ValueError("Action ID cannot be blank")
+        for name, value in statement.parameters.items():
+            if not name: raise ValueError("Action parameter name cannot be blank")
+            value.json()
+    else: raise TypeError(f"Invalid statement: {statement!r}")
 
 def _input_references(value: Any):
     if isinstance(value, dict):
