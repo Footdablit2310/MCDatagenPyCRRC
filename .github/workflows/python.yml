@@ -10,9 +10,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: Install build backend
+        run: python -m pip install --upgrade hatchling
       - name: Compile package
         run: python -m compileall -q src
       - name: Run tests
         run: PYTHONPATH=src python -m unittest discover -s tests -v
       - name: Validate package metadata
-        run: python -m pip install --no-deps .
+        run: python -m pip install --no-deps --no-build-isolation .
