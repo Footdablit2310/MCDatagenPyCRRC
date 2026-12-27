@@ -1,4 +1,4 @@
-"""MCDatagenPy: layered Minecraft resource generation."""
+"""MCDatagenPyCRRC: layered Minecraft resource generation."""
 from .project import DatagenProject
 from .blocks import BlockDefinition, register_block
 from .behaviour import (
