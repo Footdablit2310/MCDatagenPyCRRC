@@ -10,9 +10,26 @@ Targets Minecraft 1.21.1 conventions. Python 3.13+ is supported. Runtime library
 
 ## Install
 
+MCDatagenPy is currently distributed from this repository; PyPI publishing is not configured yet.
+
+Install the project directly from a local checkout:
+
 ```bash
 python -m pip install .
 ```
+
+To install a locally built wheel:
+
+```bash
+python -m pip install dist/MCDatagenPy-0.2.0-py3-none-any.whl
+```
+
+After the package is published to PyPI, installation will be:
+
+```bash
+python -m pip install MCDatagenPy
+```
+
 
 ## The two layers
 
