@@ -10,29 +10,25 @@ Targets Minecraft 1.21.1 conventions. Python 3.13+ is supported. Runtime library
 
 ## Install
 
-MCDatagenPy is currently distributed from this repository; PyPI publishing is not configured yet.
-
-Install the project directly from a local checkout:
+Install from a local checkout:
 
 ```bash
 python -m pip install .
 ```
 
-To install a locally built wheel:
+To build and install a wheel:
 
 ```bash
-python -m pip install dist/mc_datagen_py_crrc-${version}-py3-none-any.whl
+python -m pip install build
+python -m build
+python -m pip install dist/*.whl
 ```
 
-After the package is published to PyPI, installation will be:
-
-```bash
-python -m pip install mc_datagen_py_crrc
-```
+A manual GitHub Actions workflow is configured for PyPI trusted publishing. Until the first successful PyPI publication, install from the repository or a locally built wheel.
 
 ## CRRC datapack metadata
 
-A project that writes CRRRC-handled data automatically creates a `.crrcmeta` file at the project/datapack root. It is JSON despite its custom extension.
+A project that writes CRRC-handled data automatically creates a `.crrcmeta` file at the project/datapack root. It is JSON despite its custom extension.
 
 ```python
 from mc_datagen_py_crrc import DatagenProject
@@ -47,7 +43,7 @@ project = DatagenProject(
 )
 ```
 
-The resulting root-level metadata is:
+The generated root metadata is:
 
 ```json
 {
@@ -60,7 +56,7 @@ The resulting root-level metadata is:
 }
 ```
 
-The `environment` field is optional. When no variables are supplied, it is omitted:
+Both `format_version` and `namespace` are required. The `environment` object is optional and is omitted when empty:
 
 ```json
 {
@@ -69,19 +65,26 @@ The `environment` field is optional. When no variables are supplied, it is omitt
 }
 ```
 
-The Java reader's supported metadata format version is currently exactly `1`. CRRC-handled JSON string values can reference variables using `${MOD_ID}`. Vanilla-handled resource files are not interpolated. MCDatagenPy validation reports references to undefined variables in CRRC behaviour and block-definition JSON.
+The Java reader currently supports exactly `format_version: 1`. Environment names must match `[A-Za-z_][A-Za-z0-9_]*`, and every value must be a string.
 
-You can explicitly write metadata with `project.write_metadata(overwrite=True)` if you need to update an existing root file.
+Use `${NAME}` inside JSON string values in CRRC-handled resources. The current CRRC-handled folders are:
 
-## The two layers
+- `data/<namespace>/block_definitions/`
+- `data/<namespace>/crrc_behaviours/`
 
-### Simple: macros for common patterns
+Substitution is recursive through objects and arrays. It changes string values only; JSON object keys and numbers, booleans, and null values are untouched. A reference to an undefined variable is an error. Vanilla-handled resources (recipes, loot tables, tags, models, blockstates, textures, and language files) are not interpolated.
+
+The library creates metadata automatically when `write_data()`, `Behaviour.write()`, or `register_block()` writes a CRRC-handled resource. You can also call `project.write_metadata(overwrite=True)` explicitly. See the Java mod's [CRRC metadata reference](https://github.com/Footdablit2310/CreateRealistcRRCS-feature-experimental/blob/main/docs/crrcmeta.md) for the reader-side format contract.
+
+## The two authoring layers
+
+### Simple API: macros for common patterns
 
 Macros expand into the same typed nodes used by the normal behaviour builder.
 
 ```python
 from mc_datagen_py_crrc import (
-    Action, Behaviour, DatagenProject, State, StateMachine,
+    Behaviour, DatagenProject, State, StateMachine,
     set_dual_light_status, when_powered, when_unpowered,
 )
 
@@ -107,19 +110,20 @@ program = Behaviour(
 program.write(project)
 ```
 
-Available macros include:
+Available macros:
 
-- `powered()` / `unpowered()`: redstone-power conditions.
-- `when_powered()` / `when_unpowered()`: common transitions.
-- `action()`: build an action while converting Python scalar parameters to typed values.
-- `set_boolean_property()`, `set_enum_property()`, `set_integer_property()`.
-- `set_dual_light_status()` / `set_triple_light_status()`: shared CRRRC status-property helpers.
+- `powered(input_id="redstone_power")` / `unpowered(input_id="redstone_power")`.
+- `when_powered(target, actions=..., input_id="redstone_power", timeout_ticks=None)` and `when_unpowered(...)`.
+- `equals(left, right)` for equality conditions.
+- `action(action_id, **parameters)` to build an action while converting Python scalar parameters to typed values.
+- `set_boolean_property()`, `set_enum_property()`, and `set_integer_property()`.
+- `set_dual_light_status()` and `set_triple_light_status()`.
 
-Macros do not add new runtime behaviour. They expand to ordinary condition, transition, and action nodes.
+These are authoring conveniences, not additional Java runtime features. The referenced input and action IDs must exist in the target mod.
 
-### Advanced: raw CODEC-shaped nodes
+### Advanced API: raw CODEC-shaped nodes
 
-Use raw nodes when a runtime feature is not covered by a typed helper, or when you need to express an exact custom schema.
+Use raw nodes when you need an input, condition, action, or value shape not covered by a typed helper.
 
 ```python
 from mc_datagen_py_crrc import (
@@ -129,10 +133,7 @@ from mc_datagen_py_crrc import (
 
 project = DatagenProject("src/main/resources", "my_railway")
 
-custom_input = RawValue({
-    "TYPE": "INPUT",
-    "ID": "my_custom_sensor",
-})
+custom_input = RawValue({"TYPE": "INPUT", "ID": "my_custom_sensor"})
 custom_condition = RawCondition({
     "TYPE": "GREATER_THAN",
     "LEFT": custom_input.json(),
@@ -160,52 +161,15 @@ Behaviour(
 ).write(project)
 ```
 
-Raw nodes are passed through as JSON. MCDatagenPy checks that they are JSON-compatible and contain a non-empty `TYPE`, but it cannot prove that a custom node matches your Java CODEC or that its action/input ID is registered. The mod remains responsible for runtime validation.
+Raw nodes preserve the supplied JSON structure. MCDatagenPy checks JSON compatibility and a non-empty `TYPE` field, but cannot prove that a raw node matches the Java CODEC or that its input/action ID is registered. The target mod performs runtime validation.
 
-### Mix simple and advanced in the same behaviour
+### Mix simple and advanced nodes
 
-A state machine can combine macro-generated transitions/actions with raw conditions or statements. Both layers serialize into the same JSON format.
+Both layers serialize into the same JSON format and can be combined in one behaviour. For example, a state machine can use `when_unpowered()` for a standard transition and a `RawCondition` for a custom sensor.
 
-```python
-from mc_datagen_py_crrc import (
-    Behaviour, DatagenProject, RawCondition, RawStatement,
-    State, StateMachine, Transition, when_unpowered,
-    set_dual_light_status,
-)
+## Block definitions
 
-project = DatagenProject("src/main/resources", "my_railway")
-
-custom_sensor = RawCondition({
-    "TYPE": "EQUALS",
-    "LEFT": {"TYPE": "INPUT", "ID": "cabinet_sensor"},
-    "RIGHT": {"TYPE": "BOOLEAN", "VALUE": True},
-})
-custom_action = RawStatement({
-    "TYPE": "ACTION",
-    "ID": "write_diagnostic",
-    "PARAMETERS": {"code": {"TYPE": "STRING", "VALUE": "CABINET_OPEN"}},
-})
-
-Behaviour(
-    "my_railway:hybrid_signal",
-    state_machines=[
-        StateMachine("signal", "active", [
-            State("active", [
-                when_unpowered("off", [set_dual_light_status("both_off")]),
-                Transition("diagnostic", custom_sensor, [custom_action]),
-            ]),
-            State("diagnostic"),
-            State("off"),
-        ]),
-    ],
-).write(project)
-```
-
-## Block registration boundary
-
-`register_block()` writes `data/<namespace>/block_definitions/<path>.json`. It declares the block for a CRRRC-style startup definition loader; it does **not** create a Java class or register a Minecraft object itself.
-
-Simple fields can be passed as normal arguments. Advanced fields can be mixed in with `raw_fields`:
+`register_block()` writes `data/<namespace>/block_definitions/<path>.json`. It creates a startup block definition for the CRRC loader; it does **not** create a Java class or register a Minecraft object itself.
 
 ```python
 from mc_datagen_py_crrc import DatagenProject, register_block
@@ -215,21 +179,20 @@ register_block(
     project,
     "my_railway:warning_signal",
     properties={"facing": "north", "powered": "false"},
-    raw_fields={
-        "signal_source": True,
-        "signal_above": "my_railway:azd71",
-        "custom_render_group": "signals",
-    },
+    signal_source=True,
+    signal_above=["my_railway:azd71"],
 )
 ```
 
-The raw fields cannot replace the generated `id` or `properties`. The NeoForge mod must register Java Block, BlockItem, BlockEntity, renderer, property types and creative-tab entries before registry freeze.
+The block definition schema currently supports `id`, `destroy_time`, `explosion_resistance`, `no_occlusion`, `properties`, `signal_source`, and `signal_above`. Block-state property names and defaults must be supported by the Java mod. The Java mod must register the Block, BlockItem, BlockEntity, renderer, property types, and creative-tab entries before registry freeze.
 
-Block definitions are immutable startup configuration. The CRRRC loader discovers them before `RegisterEvent`; changing them requires restarting the game. Do not apply them from a datapack reload listener.
+Block definitions are immutable startup configuration. The CRRC loader discovers them before NeoForge's block registration events; changing them requires restarting the game. A datapack `/reload` does not register new blocks.
 
-## Resource generation
+Use `raw_fields` for additional fields only when the target Java implementation accepts them. The current Java block-definition reader rejects unknown fields, so arbitrary custom fields are not accepted by the current CRRC implementation.
 
-Convenience helpers cover common files:
+## Vanilla resource generation
+
+Convenience helpers cover common resource files:
 
 - `blockstate(project, id, variants)`
 - `block_model(project, id, parent=..., textures=..., elements=...)`
@@ -238,9 +201,9 @@ Convenience helpers cover common files:
 - `loot_table(project, id, definition)`
 - `tag(project, registry, id, values, replace=False)`
 
-Recipe, loot-table, tag, model-element, and variant payloads accept raw JSON-compatible Python data. This keeps the library usable with vanilla and modded schemas without pretending to validate every Minecraft extension.
+Recipe, loot-table, tag, model-element, and variant payloads accept raw JSON-compatible Python data. The library does not attempt to validate every vanilla or modded extension schema.
 
-All writers refuse to overwrite existing files unless `overwrite=True`. JSON writes are UTF-8, deterministic, and atomic.
+Writers refuse to overwrite existing files unless `overwrite=True`. JSON writes are UTF-8, deterministic, and atomic.
 
 ## Validation
 
@@ -250,16 +213,26 @@ mc-datagen-py-crrc validate src/main/resources
 python -m mc_datagen_py_crrc.cli validate src/main/resources
 ```
 
-Validation parses every JSON file, checks `.crrcmeta` when present, validates variable references in CRRRC-handled files, checks block-definition resource IDs and required fields, and validates the typed CRRRC behaviour structure. Raw advanced nodes are checked for JSON compatibility and basic shape only; their schema must be validated by the target mod.
+Validation parses JSON files, validates `.crrcmeta` when present, checks variable references in CRRC-handled files, checks block-definition resource paths and required fields, and validates the typed CRRC behaviour structure.
+
+The validator is an offline Python-side structural check. It does not know which custom inputs/actions are registered by a particular Java mod, and raw advanced nodes receive only basic shape checks. Always test generated data with the target mod.
 
 ## Generated layout
 
-- `.crrcmeta` (datapack root)
-- `assets/<namespace>/blockstates/<path>.json`
-- `assets/<namespace>/models/block/<path>.json`
-- `assets/<namespace>/models/item/<path>.json`
-- `data/<namespace>/block_definitions/<path>.json`
-- `data/<namespace>/crrc_behaviours/<path>.json`
-- `data/<namespace>/recipe/<path>.json`
-- `data/<namespace>/loot_table/<path>.json`
-- `data/<namespace>/tags/<registry>/<path>.json`
+```text
+datapack-root/
+├── .crrcmeta
+├── assets/
+│   └── <namespace>/
+│       ├── blockstates/<path>.json
+│       └── models/
+│           ├── block/<path>.json
+│           └── item/<path>.json
+└── data/
+    └── <namespace>/
+        ├── block_definitions/<path>.json
+        ├── crrc_behaviours/<path>.json
+        ├── recipe/<path>.json
+        ├── loot_table/<path>.json
+        └── tags/<registry>/<path>.json
+```
