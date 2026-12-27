@@ -3,11 +3,6 @@ name: Build and release Python distributions
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Release tag (for example: v0.2.0)"
-        required: true
-        default: "v0.2.0"
-        type: string
       prerelease:
         description: "Mark this GitHub Release as a pre-release"
         required: true
@@ -22,11 +17,36 @@ jobs:
     name: Build, verify, and publish distributions
     runs-on: ubuntu-latest
 
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Read package version
+        id: version
+        shell: bash
+        run: |
+          VERSION="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [ -z "$VERSION" ]; then
+            echo "Could not read project.version from pyproject.toml."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Release version: $VERSION"
+
+      - name: Verify version tag does not already exist
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$RELEASE_VERSION" >/dev/null; then
+            echo "Tag $RELEASE_VERSION already exists."
+            exit 1
+          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -34,7 +54,12 @@ jobs:
           python-version: "3.13"
 
       - name: Install packaging tools
-        run: python -m pip install --upgrade pip build twine
+        run: python -m pip install --upgrade pip build twine packaging
+
+      - name: Validate package version
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: python -c 'import os; from packaging.version import Version; Version(os.environ["RELEASE_VERSION"])'
 
       - name: Compile source
         run: python -m compileall -q src
@@ -69,9 +94,9 @@ jobs:
       - name: Create GitHub Release and attach distributions
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag }}
+          tag_name: ${{ steps.version.outputs.version }}
           target_commitish: main
-          name: MCDatagenPy ${{ inputs.tag }}
+          name: MCDatagenPy ${{ steps.version.outputs.version }}
           generate_release_notes: true
           prerelease: ${{ inputs.prerelease }}
           fail_on_unmatched_files: true
