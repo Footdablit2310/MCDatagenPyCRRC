@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to MCDatagenPy are documented here.
+All notable changes to MCDatagenPyCRRC are documented here.
 
 This project uses a versioning scheme based on [Semantic Versioning](https://semver.org/).
 
