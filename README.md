@@ -203,7 +203,7 @@ All writers refuse to overwrite existing files unless `overwrite=True`. JSON wri
 ## Validation
 
 ```bash
-mc-datagen-py validate src/main/resources
+mc-datagen-py-crrc validate src/main/resources
 # or
 python -m mc_datagen_py_crrc.cli validate src/main/resources
 ```
