@@ -2,12 +2,6 @@ name: Publish to PyPI
 
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Git tag to build and publish (must match the version in pyproject.toml)"
-        required: true
-        default: "v0.2.0"
-        type: string
 
 permissions:
   contents: read
@@ -18,31 +12,42 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Validate VERSION repository variable
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ vars.VERSION }}
+        run: |
+          if [ -z "$RELEASE_VERSION" ]; then
+            echo "The GitHub repository variable VERSION is not set."
+            exit 1
+          fi
+
       - name: Check out release tag
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag }}
+          ref: v${{ vars.VERSION }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
 
-      - name: Verify tag matches package version
+      - name: Install packaging tools
+        run: python -m pip install --upgrade pip build twine packaging
+
+      - name: Verify package version
         shell: bash
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_VERSION: ${{ vars.VERSION }}
         run: |
           PACKAGE_VERSION="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          RELEASE_VERSION="${RELEASE_TAG#v}"
 
           if [ "$PACKAGE_VERSION" != "$RELEASE_VERSION" ]; then
-            echo "Tag version ($RELEASE_VERSION) does not match pyproject.toml ($PACKAGE_VERSION)."
+            echo "VERSION ($RELEASE_VERSION) does not match pyproject.toml ($PACKAGE_VERSION)."
             exit 1
           fi
 
-      - name: Install packaging tools
-        run: python -m pip install --upgrade pip build twine
+          python -c 'import os; from packaging.version import Version; Version(os.environ["RELEASE_VERSION"])'
 
       - name: Compile source
         run: python -m compileall -q src
