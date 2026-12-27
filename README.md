@@ -1,8 +1,12 @@
 # MCDatagenPy
 
-A zero-runtime-dependency Python library for generating and validating Minecraft JSON resources. It targets Minecraft 1.21.1 conventions and includes a typed builder for the CRRRC behaviour CODECs.
+A zero-runtime-dependency Python library for generating Minecraft JSON resources and CRRRC behaviour definitions. It supports two compatible authoring layers:
 
-Python 3.13+ is supported. The library itself uses only the standard library.
+- **Simple API:** built-in macros and typed helpers for common operations.
+- **Advanced API:** raw CODEC-shaped nodes and raw resource fields for exact control.
+- **Mixed projects:** use either layer in the same behaviour, block definition, or resource pack.
+
+Targets Minecraft 1.21.1 conventions. Python 3.13+ is supported. Runtime library code uses only the Python standard library.
 
 ## Install
 
@@ -10,65 +14,163 @@ Python 3.13+ is supported. The library itself uses only the standard library.
 python -m pip install .
 ```
 
-## Quick start
+## The two layers
+
+### Simple: macros for common patterns
+
+Macros expand into the same typed nodes used by the normal behaviour builder.
 
 ```python
-from mc_datagen_py import DatagenProject, register_block, block_model, item_model, blockstate
+from mc_datagen_py import (
+    Action, Behaviour, DatagenProject, State, StateMachine,
+    set_dual_light_status, when_powered, when_unpowered,
+)
 
 project = DatagenProject("src/main/resources", "my_railway")
-register_block(
-    project, "my_railway:warning_signal",
-    properties={"facing": "north", "powered": "false", "dual_light_status": "both_off"},
-)
-block_model(project, "my_railway:warning_signal", parent="minecraft:block/cube_all",
-            textures={"all": "my_railway:block/warning_signal"})
-item_model(project, "my_railway:warning_signal", parent="my_railway:block/warning_signal")
-blockstate(project, "my_railway:warning_signal", {
-    "facing=north": {"model": "my_railway:block/warning_signal"},
-})
-```
-
-## Block registration boundary
-
-`register_block()` writes `data/<namespace>/block_definitions/<path>.json`. It declares the block for the CRRRC-style startup definition loader; it does **not** create a Java class or register a Minecraft object itself. The NeoForge mod must register its generic/specialized Java Block, BlockItem, BlockEntity, renderer, property types and creative-tab entries before registry freeze.
-
-Block definitions are immutable startup configuration. The CRRRC loader discovers them before `RegisterEvent`; changing them requires restarting the game. Do not apply them from a datapack reload listener.
-
-## Behaviour builder
-
-The generated shape matches CRRRC's `BehaviourDefinition`, `StateMachineDefinition`, `Statement`, `Condition` and `ConditionValue` CODECs. Actions and inputs are identifiers implemented and registered by Java; JSON cannot provide executable code.
-
-```python
-from mc_datagen_py import *
-
-powered = Condition.compare("GREATER_THAN", Value.input("redstone_power"), Value.integer(0))
-unpowered = Condition.compare("EQUALS", Value.input("redstone_power"), Value.integer(0))
 
 program = Behaviour(
     "my_railway:warning_signal",
     state_machines=[
         StateMachine("signal", "off", [
-            State("off", [Transition("left_on", powered, [
-                Action("set_enum_property", {
-                    "property": Value.string("dual_light_status"),
-                    "value": Value.string("left_light_on"),
-                }),
-            ])]),
-            State("left_on", [Transition("off", unpowered, [
-                Action("set_enum_property", {
-                    "property": Value.string("dual_light_status"),
-                    "value": Value.string("both_off"),
-                }),
-            ])]),
+            State("off", [
+                when_powered("left_on", [
+                    set_dual_light_status("left_light_on"),
+                ]),
+            ]),
+            State("left_on", [
+                when_unpowered("off", [
+                    set_dual_light_status("both_off"),
+                ]),
+            ]),
         ]),
     ],
 )
 program.write(project)
 ```
 
-The first matching transition wins. A transition with `timeout_ticks` is time-triggered by the runtime; its condition is still serialized because that is the current runtime contract.
+Available macros include:
 
-## Resource helpers
+- `powered()` / `unpowered()`: redstone-power conditions.
+- `when_powered()` / `when_unpowered()`: common transitions.
+- `action()`: build an action while converting Python scalar parameters to typed values.
+- `set_boolean_property()`, `set_enum_property()`, `set_integer_property()`.
+- `set_dual_light_status()` / `set_triple_light_status()`: shared CRRRC status-property helpers.
+
+Macros do not add new runtime behaviour. They expand to ordinary condition, transition, and action nodes.
+
+### Advanced: raw CODEC-shaped nodes
+
+Use raw nodes when a runtime feature is not covered by a typed helper, or when you need to express an exact custom schema.
+
+```python
+from mc_datagen_py import (
+    Behaviour, DatagenProject, RawCondition, RawStatement, RawValue,
+    State, StateMachine, Transition,
+)
+
+project = DatagenProject("src/main/resources", "my_railway")
+
+custom_input = RawValue({
+    "TYPE": "INPUT",
+    "ID": "my_custom_sensor",
+})
+custom_condition = RawCondition({
+    "TYPE": "GREATER_THAN",
+    "LEFT": custom_input.json(),
+    "RIGHT": {"TYPE": "INTEGER", "VALUE": 4},
+})
+custom_action = RawStatement({
+    "TYPE": "ACTION",
+    "ID": "my_registered_action",
+    "PARAMETERS": {
+        "mode": {"TYPE": "STRING", "VALUE": "caution"},
+        "strength": {"TYPE": "DECIMAL", "VALUE": 0.75},
+    },
+})
+
+Behaviour(
+    "my_railway:custom_signal",
+    state_machines=[
+        StateMachine("signal", "idle", [
+            State("idle", [
+                Transition("caution", custom_condition, [custom_action]),
+            ]),
+            State("caution"),
+        ]),
+    ],
+).write(project)
+```
+
+Raw nodes are passed through as JSON. MCDatagenPy checks that they are JSON-compatible and contain a non-empty `TYPE`, but it cannot prove that a custom node matches your Java CODEC or that its action/input ID is registered. The mod remains responsible for runtime validation.
+
+### Mix simple and advanced in the same behaviour
+
+A state machine can combine macro-generated transitions/actions with raw conditions or statements. Both layers serialize into the same JSON format.
+
+```python
+from mc_datagen_py import (
+    Behaviour, DatagenProject, RawCondition, RawStatement,
+    State, StateMachine, Transition, when_unpowered,
+    set_dual_light_status,
+)
+
+project = DatagenProject("src/main/resources", "my_railway")
+
+custom_sensor = RawCondition({
+    "TYPE": "EQUALS",
+    "LEFT": {"TYPE": "INPUT", "ID": "cabinet_sensor"},
+    "RIGHT": {"TYPE": "BOOLEAN", "VALUE": True},
+})
+custom_action = RawStatement({
+    "TYPE": "ACTION",
+    "ID": "write_diagnostic",
+    "PARAMETERS": {"code": {"TYPE": "STRING", "VALUE": "CABINET_OPEN"}},
+})
+
+Behaviour(
+    "my_railway:hybrid_signal",
+    state_machines=[
+        StateMachine("signal", "active", [
+            State("active", [
+                when_unpowered("off", [set_dual_light_status("both_off")]),
+                Transition("diagnostic", custom_sensor, [custom_action]),
+            ]),
+            State("diagnostic"),
+            State("off"),
+        ]),
+    ],
+).write(project)
+```
+
+## Block registration boundary
+
+`register_block()` writes `data/<namespace>/block_definitions/<path>.json`. It declares the block for a CRRRC-style startup definition loader; it does **not** create a Java class or register a Minecraft object itself.
+
+Simple fields can be passed as normal arguments. Advanced fields can be mixed in with `raw_fields`:
+
+```python
+from mc_datagen_py import DatagenProject, register_block
+
+project = DatagenProject("src/main/resources", "my_railway")
+register_block(
+    project,
+    "my_railway:warning_signal",
+    properties={"facing": "north", "powered": "false"},
+    raw_fields={
+        "signal_source": True,
+        "signal_above": "my_railway:azd71",
+        "custom_render_group": "signals",
+    },
+)
+```
+
+The raw fields cannot replace the generated `id` or `properties`. The NeoForge mod must register Java Block, BlockItem, BlockEntity, renderer, property types and creative-tab entries before registry freeze.
+
+Block definitions are immutable startup configuration. The CRRRC loader discovers them before `RegisterEvent`; changing them requires restarting the game. Do not apply them from a datapack reload listener.
+
+## Resource generation
+
+Convenience helpers cover common files:
 
 - `blockstate(project, id, variants)`
 - `block_model(project, id, parent=..., textures=..., elements=...)`
@@ -77,7 +179,7 @@ The first matching transition wins. A transition with `timeout_ticks` is time-tr
 - `loot_table(project, id, definition)`
 - `tag(project, registry, id, values, replace=False)`
 
-Recipe, loot-table and tag payloads are passed through as JSON data so callers can use vanilla or modded schemas without the library imposing an incomplete schema.
+Recipe, loot-table, tag, model-element, and variant payloads accept raw JSON-compatible Python data. This keeps the library usable with vanilla and modded schemas without pretending to validate every Minecraft extension.
 
 All writers refuse to overwrite existing files unless `overwrite=True`. JSON writes are UTF-8, deterministic, and atomic.
 
@@ -89,11 +191,9 @@ mc-datagen-py validate src/main/resources
 python -m mc_datagen_py.cli validate src/main/resources
 ```
 
-Validation parses every JSON file, checks block-definition resource IDs and required fields, and validates CRRRC behaviour structure, initial states, transition targets, and supported condition/statement types. It cannot verify Java-registered action/input IDs or mod-specific property names unless the caller supplies those registries to `Behaviour.validate()`.
+Validation parses every JSON file, checks block-definition resource IDs and required fields, and validates the typed CRRRC behaviour structure. Raw advanced nodes are checked for JSON compatibility and basic shape only; their schema must be validated by the target mod.
 
-## Layout
-
-Generated paths follow Minecraft conventions:
+## Generated layout
 
 - `assets/<namespace>/blockstates/<path>.json`
 - `assets/<namespace>/models/block/<path>.json`
