@@ -56,7 +56,7 @@ jobs:
           python -m venv .wheel-test
           .wheel-test/bin/python -m pip install --no-deps dist/*.whl
           .wheel-test/bin/python -c "import mc_datagen_py_crrc; print('Installed version:', mc_datagen_py_crrc.__version__)"
-          .wheel-test/bin/mc-datagen-py --help
+          .wheel-test/bin/mc-datagen-py-crrc --help
 
       - name: Upload distributions as workflow artifacts
         uses: actions/upload-artifact@v4
