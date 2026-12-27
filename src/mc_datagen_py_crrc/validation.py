@@ -57,7 +57,7 @@ def _check_variables(value, environment: dict[str, str], path: str, errors: list
 
 def _substitute_variables(value, environment: dict[str, str]):
     if isinstance(value, str):
-        return _VARIABLE.sub(lambda match: environment[match.group(1)], value)
+        return _VARIABLE.sub(lambda match: environment.get(match.group(1), match.group(0)), value)
     if isinstance(value, dict):
         return {key: _substitute_variables(child, environment) for key, child in value.items()}
     if isinstance(value, list):
