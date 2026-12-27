@@ -30,6 +30,48 @@ After the package is published to PyPI, installation will be:
 python -m pip install mc_datagen_py_crrc
 ```
 
+## CRRC datapack metadata
+
+A project that writes CRRRC-handled data automatically creates a `.crrcmeta` file at the project/datapack root. It is JSON despite its custom extension.
+
+```python
+from mc_datagen_py_crrc import DatagenProject
+
+project = DatagenProject(
+    "src/main/resources",
+    "my_railway",
+    environment={
+        "MOD_ID": "my_railway",
+        "SIGNAL_VERSION": "2",
+    },
+)
+```
+
+The resulting root-level metadata is:
+
+```json
+{
+  "format_version": 1,
+  "namespace": "my_railway",
+  "environment": {
+    "MOD_ID": "my_railway",
+    "SIGNAL_VERSION": "2"
+  }
+}
+```
+
+The `environment` field is optional. When no variables are supplied, it is omitted:
+
+```json
+{
+  "format_version": 1,
+  "namespace": "my_railway"
+}
+```
+
+The Java reader's supported metadata format version is currently exactly `1`. CRRC-handled JSON string values can reference variables using `${MOD_ID}`. Vanilla-handled resource files are not interpolated. MCDatagenPy validation reports references to undefined variables in CRRC behaviour and block-definition JSON.
+
+You can explicitly write metadata with `project.write_metadata(overwrite=True)` if you need to update an existing root file.
 
 ## The two layers
 
@@ -208,10 +250,11 @@ mc-datagen-py-crrc validate src/main/resources
 python -m mc_datagen_py_crrc.cli validate src/main/resources
 ```
 
-Validation parses every JSON file, checks block-definition resource IDs and required fields, and validates the typed CRRRC behaviour structure. Raw advanced nodes are checked for JSON compatibility and basic shape only; their schema must be validated by the target mod.
+Validation parses every JSON file, checks `.crrcmeta` when present, validates variable references in CRRRC-handled files, checks block-definition resource IDs and required fields, and validates the typed CRRRC behaviour structure. Raw advanced nodes are checked for JSON compatibility and basic shape only; their schema must be validated by the target mod.
 
 ## Generated layout
 
+- `.crrcmeta` (datapack root)
 - `assets/<namespace>/blockstates/<path>.json`
 - `assets/<namespace>/models/block/<path>.json`
 - `assets/<namespace>/models/item/<path>.json`
