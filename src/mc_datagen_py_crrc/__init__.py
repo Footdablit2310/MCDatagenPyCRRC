@@ -23,4 +23,14 @@ __all__ = [
     "set_triple_light_status", "tag", "unpowered", "validate_project",
     "when_powered", "when_unpowered",
 ]
-__version__ = "0.2.0"
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+import tomllib
+
+try:
+    __version__ = version("mc_datagen_py_crrc")
+except PackageNotFoundError:
+    # Support importing directly from a source checkout.
+    _pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    with _pyproject.open("rb") as _file:
+        __version__ = tomllib.load(_file)["project"]["version"]
