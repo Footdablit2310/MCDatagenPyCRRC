@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "mc_datagen_py_crrc"
 version = "1.0.0.1"
-description = "A Python library for generating Minecraft resources and CRRRC behaviour definitions."
+description = "A Python library for generating Minecraft resources and CRRC behaviour definitions."
 readme = "README.md"
 requires-python = ">=3.13"
 
