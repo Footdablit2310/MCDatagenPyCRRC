@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 from .identifiers import split_location
+from .advanced import RawCondition, RawStatement, RawValue
 from .project import DatagenProject
 
 MAX_DEPTH = 32
@@ -57,7 +58,7 @@ class Condition:
     @staticmethod
     def is_not_null(value: Value): return Condition("IS_NOT_NULL", {"VALUE": value})
     def json(self) -> dict:
-        return {"TYPE": self.type, **{k: (v.json() if hasattr(v, "json") else v) for k,v in self.fields.items()}}
+        return {"TYPE": self.type, **{k: _json_node(v) for k, v in self.fields.items()}}
 
 @dataclass(frozen=True)
 class Action:
@@ -65,7 +66,7 @@ class Action:
     parameters: dict[str, Value] = field(default_factory=dict)
     def json(self):
         result = {"TYPE": "ACTION", "ID": self.id}
-        if self.parameters: result["PARAMETERS"] = {k:v.json() for k,v in self.parameters.items()}
+        if self.parameters: result["PARAMETERS"] = {k:_json_node(v) for k,v in self.parameters.items()}
         return result
 
 @dataclass(frozen=True)
@@ -83,8 +84,19 @@ class If:
         if self.otherwise: result["ELSE"] = [statement_json(x) for x in self.otherwise]
         return result
 
+def _json_node(value: Any) -> Any:
+    if hasattr(value, "json") and callable(value.json):
+        return value.json()
+    if isinstance(value, dict):
+        return {key: _json_node(child) for key, child in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_node(child) for child in value]
+    return value
+
+
 def statement_json(statement: Any) -> dict:
-    if not isinstance(statement, (Action, If)): raise TypeError(f"Unsupported statement: {statement!r}")
+    if not isinstance(statement, (Action, If, RawStatement)):
+        raise TypeError(f"Unsupported statement: {statement!r}")
     return statement.json()
 
 @dataclass(frozen=True)
@@ -186,8 +198,13 @@ class Behaviour:
     def write(self, project: DatagenProject, *, overwrite: bool = False):
         return project.write_data("crrc_behaviours", self.id, self.to_json(), overwrite=overwrite)
 
-def _validate_condition(condition: Condition, depth: int):
+def _validate_condition(condition: Condition | RawCondition, depth: int):
     if depth > MAX_DEPTH: raise ValueError(f"Condition nesting exceeds {MAX_DEPTH}")
+    if isinstance(condition, RawCondition):
+        condition.json()
+        return
+    if not isinstance(condition, Condition):
+        raise TypeError(f"Invalid condition: {condition!r}")
     if condition.type in BINARY:
         _validate_condition(condition.fields["A"], depth+1); _validate_condition(condition.fields["B"], depth+1)
     elif condition.type == "NOT": _validate_condition(condition.fields["INPUT"], depth+1)
@@ -201,11 +218,13 @@ def _validate_statement(statement: Any, depth: int, counter: list[int]):
     if isinstance(statement, If):
         _validate_condition(statement.condition, depth+1)
         for child in (*statement.then, *statement.otherwise): _validate_statement(child, depth+1, counter)
+    elif isinstance(statement, RawStatement):
+        statement.json()
     elif isinstance(statement, Action):
         if not statement.id: raise ValueError("Action ID cannot be blank")
         for name, value in statement.parameters.items():
             if not name: raise ValueError("Action parameter name cannot be blank")
-            value.json()
+            _json_node(value)
     else: raise TypeError(f"Invalid statement: {statement!r}")
 
 def _input_references(value: Any):
