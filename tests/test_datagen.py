@@ -5,7 +5,7 @@ from pathlib import Path
 
 from mc_datagen_py import (
     Action, Behaviour, Condition, DatagenProject, State, StateMachine,
-    Transition, Value, RawCondition, RawStatement, block_model, blockstate,
+    Transition, Value, RawCondition, RawStatement, RawValue, block_model, blockstate,
     item_model, register_block, set_dual_light_status, when_powered,
 )
 
@@ -68,9 +68,14 @@ class DatagenTests(unittest.TestCase):
                 State("off", [
                     when_powered("on", [set_dual_light_status("left_light_on")]),
                     Transition("diagnostic", custom_condition, [custom_action]),
+                    Transition("raw_value", Condition.compare(
+                        "GREATER_THAN", RawValue({"TYPE": "INPUT", "ID": "custom_level"}),
+                        Value.integer(2),
+                    )),
                 ]),
                 State("on"),
                 State("diagnostic"),
+                State("raw_value"),
             ])
         ])
         data = program.to_json()
@@ -79,6 +84,7 @@ class DatagenTests(unittest.TestCase):
         self.assertEqual(transitions[0]["actions"][0]["ID"], "set_enum_property")
         self.assertEqual(transitions[1]["condition"]["LEFT"]["ID"], "cabinet_sensor")
         self.assertEqual(transitions[1]["actions"][0]["ID"], "write_diagnostic")
+        self.assertEqual(transitions[2]["condition"]["LEFT"]["ID"], "custom_level")
 
     def test_raw_block_fields_extend_simple_definition(self):
         register_block(
