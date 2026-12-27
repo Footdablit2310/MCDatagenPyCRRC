@@ -21,7 +21,7 @@ python -m pip install .
 To install a locally built wheel:
 
 ```bash
-python -m pip install dist/mc_datagen_py_crrc-0.2.0-py3-none-any.whl
+python -m pip install dist/mc_datagen_py_crrc-${version}-py3-none-any.whl
 ```
 
 After the package is published to PyPI, installation will be:
