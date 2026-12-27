@@ -5,7 +5,8 @@ from pathlib import Path
 
 from mc_datagen_py import (
     Action, Behaviour, Condition, DatagenProject, State, StateMachine,
-    Transition, Value, block_model, blockstate, item_model, register_block,
+    Transition, Value, RawCondition, RawStatement, block_model, blockstate,
+    item_model, register_block, set_dual_light_status, when_powered,
 )
 
 class DatagenTests(unittest.TestCase):
@@ -49,6 +50,47 @@ class DatagenTests(unittest.TestCase):
         data = json.loads(path.read_text())
         self.assertEqual(data["state_machines"][0]["initial_state"], "off")
         self.assertEqual(data["state_machines"][0]["states"][0]["transitions"][0]["target"], "on")
+
+
+    def test_simple_macros_and_raw_nodes_can_be_mixed(self):
+        custom_condition = RawCondition({
+            "TYPE": "EQUALS",
+            "LEFT": {"TYPE": "INPUT", "ID": "cabinet_sensor"},
+            "RIGHT": {"TYPE": "BOOLEAN", "VALUE": True},
+        })
+        custom_action = RawStatement({
+            "TYPE": "ACTION",
+            "ID": "write_diagnostic",
+            "PARAMETERS": {"code": {"TYPE": "STRING", "VALUE": "OPEN"}},
+        })
+        program = Behaviour("testmod:hybrid_signal", state_machines=[
+            StateMachine("signal", "off", [
+                State("off", [
+                    when_powered("on", [set_dual_light_status("left_light_on")]),
+                    Transition("diagnostic", custom_condition, [custom_action]),
+                ]),
+                State("on"),
+                State("diagnostic"),
+            ])
+        ])
+        data = program.to_json()
+        transitions = data["state_machines"][0]["states"][0]["transitions"]
+        self.assertEqual(transitions[0]["condition"]["TYPE"], "GREATER_THAN")
+        self.assertEqual(transitions[0]["actions"][0]["ID"], "set_enum_property")
+        self.assertEqual(transitions[1]["condition"]["LEFT"]["ID"], "cabinet_sensor")
+        self.assertEqual(transitions[1]["actions"][0]["ID"], "write_diagnostic")
+
+    def test_raw_block_fields_extend_simple_definition(self):
+        register_block(
+            self.project,
+            "testmod:advanced_signal",
+            properties={"powered": "false"},
+            raw_fields={"signal_source": True, "signal_above": "testmod:azd71"},
+        )
+        path = Path(self.temp.name) / "data/testmod/block_definitions/advanced_signal.json"
+        data = json.loads(path.read_text())
+        self.assertEqual(data["properties"]["powered"], "false")
+        self.assertEqual(data["signal_above"], "testmod:azd71")
 
     def test_overwrite_is_explicit(self):
         blockstate(self.project, "testmod:signal", {"": {"model": "testmod:block/signal"}})
