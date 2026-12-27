@@ -1,16 +1,26 @@
-"""MCDatagenPy: zero-runtime-dependency Minecraft resource generation."""
+"""MCDatagenPy: layered Minecraft resource generation."""
 from .project import DatagenProject
 from .blocks import BlockDefinition, register_block
 from .behaviour import (
     Action, Behaviour, Condition, If, State, StateMachine, Transition, Value,
+)
+from .advanced import RawCondition, RawStatement, RawValue, raw_condition, raw_statement, raw_value
+from .macros import (
+    action, equals, powered, set_boolean_property, set_dual_light_status,
+    set_enum_property, set_integer_property, set_triple_light_status,
+    unpowered, when_powered, when_unpowered,
 )
 from .resources import block_model, blockstate, item_model, loot_table, recipe, tag
 from .validation import validate_project
 
 __all__ = [
     "Action", "Behaviour", "BlockDefinition", "Condition", "DatagenProject",
-    "If", "State", "StateMachine", "Transition", "Value",
-    "block_model", "blockstate", "item_model", "loot_table", "recipe",
-    "register_block", "tag", "validate_project",
+    "If", "RawCondition", "RawStatement", "RawValue", "State", "StateMachine",
+    "Transition", "Value", "action", "block_model", "blockstate", "equals",
+    "item_model", "loot_table", "powered", "raw_condition", "raw_statement",
+    "raw_value", "recipe", "register_block", "set_boolean_property",
+    "set_dual_light_status", "set_enum_property", "set_integer_property",
+    "set_triple_light_status", "tag", "unpowered", "validate_project",
+    "when_powered", "when_unpowered",
 ]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
