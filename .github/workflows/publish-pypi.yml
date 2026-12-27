@@ -1,8 +1,13 @@
 name: Publish to PyPI
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Git tag to build and publish (must match the version in pyproject.toml)"
+        required: true
+        default: "v0.2.0"
+        type: string
 
 permissions:
   contents: read
@@ -13,24 +18,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out release
+      - name: Check out release tag
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ inputs.tag }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
 
-      - name: Verify release tag matches package version
+      - name: Verify tag matches package version
         shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           PACKAGE_VERSION="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          RELEASE_VERSION="${GITHUB_REF_NAME#v}"
+          RELEASE_VERSION="${RELEASE_TAG#v}"
 
           if [ "$PACKAGE_VERSION" != "$RELEASE_VERSION" ]; then
-            echo "Release tag version ($RELEASE_VERSION) does not match pyproject.toml ($PACKAGE_VERSION)."
+            echo "Tag version ($RELEASE_VERSION) does not match pyproject.toml ($PACKAGE_VERSION)."
             exit 1
           fi
 
