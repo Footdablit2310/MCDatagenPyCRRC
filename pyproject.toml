@@ -1,16 +1,33 @@
+
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "MCDatagenPy"
 version = "0.2.0"
-description = "A zero-runtime-dependency Python library for generating Minecraft 1.21.1 resources and CRRRC behaviour definitions."
+description = "A Python library for generating Minecraft resources and CRRRC behaviour definitions."
 readme = "README.md"
 requires-python = ">=3.13"
-license = { text = "MIT" }
-authors = [{ name = "Footdablit2310" }]
-keywords = ["minecraft", "modding", "datagen", "neoforge", "fabric", "forge", "quilt"]
+
+license = "MIT"
+license-files = ["LICENSE.md"]
+
+authors = [
+    { name = "Footdablit2310" }
+]
+
+keywords = [
+    "minecraft",
+    "modding",
+    "datagen",
+    "neoforge",
+    "forge",
+    "fabric",
+    "quilt",
+    "crrrc"
+]
+
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -19,14 +36,17 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: Games/Entertainment",
-    "Topic :: Software Development :: Code Generators",
+    "Topic :: Software Development :: Code Generators"
 ]
+
+dependencies = []
 
 [project.scripts]
 mc-datagen-py = "mc_datagen_py.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/Footdablit2310/MCDatagenPyCRRC"
+Repository = "https://github.com/Footdablit2310/MCDatagenPyCRRC"
 Issues = "https://github.com/Footdablit2310/MCDatagenPyCRRC/issues"
 
 [tool.hatch.build.targets.wheel]
