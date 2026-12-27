@@ -23,7 +23,7 @@ class DatagenProject:
 
     def _validate_environment(self) -> None:
         for name, value in self.environment.items():
-            if not isinstance(name, str) or not name or not (name[0].isalpha() or name[0] == "_") or not all(c.isalnum() or c == "_" for c in name):
+            if not isinstance(name, str) or not name or not (name[0].isascii() and (name[0].isalpha() or name[0] == "_")) or not all(c.isascii() and (c.isalnum() or c == "_") for c in name):
                 raise ValueError(f"Invalid environment variable name: {name!r}")
             if not isinstance(value, str):
                 raise TypeError(f"Environment variable {name!r} must have a string value")
