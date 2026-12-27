@@ -25,7 +25,7 @@ keywords = [
     "forge",
     "fabric",
     "quilt",
-    "crrrc"
+    "crrc"
 ]
 
 classifiers = [
