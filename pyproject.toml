@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "MCDatagenPy"
-version = "0.1.0"
+version = "0.2.0"
 description = "A zero-runtime-dependency Python library for generating Minecraft 1.21.1 resources and CRRRC behaviour definitions."
 readme = "README.md"
 requires-python = ">=3.13"
@@ -26,8 +26,8 @@ classifiers = [
 mc-datagen-py = "mc_datagen_py.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/Footdablit2310/MCDatagenPy"
-Issues = "https://github.com/Footdablit2310/MCDatagenPy/issues"
+Homepage = "https://github.com/Footdablit2310/MCDatagenPyCRRC"
+Issues = "https://github.com/Footdablit2310/MCDatagenPyCRRC/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mc_datagen_py"]
