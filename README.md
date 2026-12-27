@@ -1,4 +1,4 @@
-# MCDatagenPy
+# MCDatagenPyCRRC
 
 A zero-runtime-dependency Python library for generating Minecraft JSON resources and CRRRC behaviour definitions. It supports two compatible authoring layers:
 
@@ -161,7 +161,7 @@ Behaviour(
 ).write(project)
 ```
 
-Raw nodes preserve the supplied JSON structure. MCDatagenPy checks JSON compatibility and a non-empty `TYPE` field, but cannot prove that a raw node matches the Java CODEC or that its input/action ID is registered. The target mod performs runtime validation.
+Raw nodes preserve the supplied JSON structure. MCDatagenPyCRRC checks JSON compatibility and a non-empty `TYPE` field, but cannot prove that a raw node matches the Java CODEC or that its input/action ID is registered. The target mod performs runtime validation.
 
 ### Mix simple and advanced nodes
 
