@@ -55,6 +55,16 @@ def _check_variables(value, environment: dict[str, str], path: str, errors: list
             _check_variables(child, environment, path, errors)
 
 
+def _substitute_variables(value, environment: dict[str, str]):
+    if isinstance(value, str):
+        return _VARIABLE.sub(lambda match: environment[match.group(1)], value)
+    if isinstance(value, dict):
+        return {key: _substitute_variables(child, environment) for key, child in value.items()}
+    if isinstance(value, list):
+        return [_substitute_variables(child, environment) for child in value]
+    return value
+
+
 def validate_project(root: str | Path) -> list[str]:
     root = Path(root)
     errors: list[str] = []
@@ -77,6 +87,7 @@ def validate_project(root: str | Path) -> list[str]:
                 if not metadata_exists:
                     errors.append(f"{path}: CRRC-handled resources require a root .crrcmeta file")
                 _check_variables(data, environment, str(path), errors)
+                data = _substitute_variables(data, environment)
             if len(parts) >= 4 and parts[0] == "data" and parts[2] == "block_definitions":
                 declared = data.get("id")
                 expected = "/".join(parts[3:])[:-5]
