@@ -60,6 +60,7 @@ def validate_project(root: str | Path) -> list[str]:
     errors: list[str] = []
     if not root.exists():
         return [f"Project directory does not exist: {root}"]
+    metadata_exists = (root / ".crrcmeta").is_file()
     environment = _load_metadata(root, errors)
     for path in sorted(root.rglob("*.json")):
         try:
@@ -73,6 +74,8 @@ def validate_project(root: str | Path) -> list[str]:
             parts = relative.split("/")
             is_crrc = len(parts) >= 4 and parts[0] == "data" and parts[2] in _CRRC_HANDLED
             if is_crrc:
+                if not metadata_exists:
+                    errors.append(f"{path}: CRRC-handled resources require a root .crrcmeta file")
                 _check_variables(data, environment, str(path), errors)
             if len(parts) >= 4 and parts[0] == "data" and parts[2] == "block_definitions":
                 declared = data.get("id")
