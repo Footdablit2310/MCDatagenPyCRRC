@@ -56,7 +56,7 @@ The generated root metadata is:
 }
 ```
 
-Both `format_version` and `namespace` are required. The `environment` object is optional and is omitted when empty:
+Both `format_version` and `namespace` are required. The Java reader validates `namespace`; actual resource namespaces still come from the `data/<namespace>/` directory and are not rewritten by metadata. The `environment` object is optional and is omitted when empty:
 
 ```json
 {
@@ -119,7 +119,7 @@ Available macros:
 - `set_boolean_property()`, `set_enum_property()`, and `set_integer_property()`.
 - `set_dual_light_status()` and `set_triple_light_status()`.
 
-These are authoring conveniences, not additional Java runtime features. The referenced input and action IDs must exist in the target mod.
+These are authoring conveniences, not additional Java runtime features. The referenced input and action IDs must exist in the target mod. In particular, the current CRRC Java runtime registers `set_boolean_property` and `set_enum_property`, but does not currently register `set_integer_property`; that helper requires a target mod that implements the matching action.
 
 ### Advanced API: raw CODEC-shaped nodes
 
