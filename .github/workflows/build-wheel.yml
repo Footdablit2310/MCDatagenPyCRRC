@@ -1,19 +1,32 @@
-name: Build Python distributions
+name: Build and release Python distributions
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (for example: v0.2.0)"
+        required: true
+        default: "v0.2.0"
+        type: string
+      prerelease:
+        description: "Mark this GitHub Release as a pre-release"
+        required: true
+        default: true
+        type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    name: Build and verify distributions
+    name: Build, verify, and publish distributions
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -45,10 +58,23 @@ jobs:
           .wheel-test/bin/python -c "import mc_datagen_py; print('Installed version:', mc_datagen_py.__version__)"
           .wheel-test/bin/mc-datagen-py --help
 
-      - name: Upload distributions
+      - name: Upload distributions as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: python-distributions
           path: dist/*
           if-no-files-found: error
           retention-days: 14
+
+      - name: Create GitHub Release and attach distributions
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          target_commitish: main
+          name: MCDatagenPy ${{ inputs.tag }}
+          generate_release_notes: true
+          prerelease: ${{ inputs.prerelease }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.whl
+            dist/*.tar.gz
