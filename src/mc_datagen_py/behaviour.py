@@ -50,13 +50,13 @@ class Condition:
     @staticmethod
     def negate(value: "Condition"): return Condition("NOT", {"INPUT": value})
     @staticmethod
-    def compare(kind: str, left: Value, right: Value):
+    def compare(kind: str, left: Value | RawValue, right: Value | RawValue):
         if kind not in COMPARE: raise ValueError(f"Unsupported comparison: {kind}")
         return Condition(kind, {"LEFT": left, "RIGHT": right})
     @staticmethod
-    def is_null(value: Value): return Condition("IS_NULL", {"VALUE": value})
+    def is_null(value: Value | RawValue): return Condition("IS_NULL", {"VALUE": value})
     @staticmethod
-    def is_not_null(value: Value): return Condition("IS_NOT_NULL", {"VALUE": value})
+    def is_not_null(value: Value | RawValue): return Condition("IS_NOT_NULL", {"VALUE": value})
     def json(self) -> dict:
         return {"TYPE": self.type, **{k: _json_node(v) for k, v in self.fields.items()}}
 
@@ -208,7 +208,9 @@ def _validate_condition(condition: Condition | RawCondition, depth: int):
     if condition.type in BINARY:
         _validate_condition(condition.fields["A"], depth+1); _validate_condition(condition.fields["B"], depth+1)
     elif condition.type == "NOT": _validate_condition(condition.fields["INPUT"], depth+1)
-    elif condition.type in COMPARE or condition.type in {"IS_NULL","IS_NOT_NULL"}: return
+    elif condition.type in COMPARE or condition.type in {"IS_NULL","IS_NOT_NULL"}:
+        for value in condition.fields.values():
+            _json_node(value)
     else: raise ValueError(f"Unknown condition type: {condition.type}")
 
 def _validate_statement(statement: Any, depth: int, counter: list[int]):
