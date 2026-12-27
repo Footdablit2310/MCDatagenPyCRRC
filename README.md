@@ -21,13 +21,13 @@ python -m pip install .
 To install a locally built wheel:
 
 ```bash
-python -m pip install dist/MCDatagenPy-0.2.0-py3-none-any.whl
+python -m pip install dist/mc_datagen_py_crrc-0.2.0-py3-none-any.whl
 ```
 
 After the package is published to PyPI, installation will be:
 
 ```bash
-python -m pip install MCDatagenPy
+python -m pip install mc_datagen_py_crrc
 ```
 
 
@@ -38,7 +38,7 @@ python -m pip install MCDatagenPy
 Macros expand into the same typed nodes used by the normal behaviour builder.
 
 ```python
-from mc_datagen_py import (
+from mc_datagen_py_crrc import (
     Action, Behaviour, DatagenProject, State, StateMachine,
     set_dual_light_status, when_powered, when_unpowered,
 )
@@ -80,7 +80,7 @@ Macros do not add new runtime behaviour. They expand to ordinary condition, tran
 Use raw nodes when a runtime feature is not covered by a typed helper, or when you need to express an exact custom schema.
 
 ```python
-from mc_datagen_py import (
+from mc_datagen_py_crrc import (
     Behaviour, DatagenProject, RawCondition, RawStatement, RawValue,
     State, StateMachine, Transition,
 )
@@ -125,7 +125,7 @@ Raw nodes are passed through as JSON. MCDatagenPy checks that they are JSON-comp
 A state machine can combine macro-generated transitions/actions with raw conditions or statements. Both layers serialize into the same JSON format.
 
 ```python
-from mc_datagen_py import (
+from mc_datagen_py_crrc import (
     Behaviour, DatagenProject, RawCondition, RawStatement,
     State, StateMachine, Transition, when_unpowered,
     set_dual_light_status,
@@ -166,7 +166,7 @@ Behaviour(
 Simple fields can be passed as normal arguments. Advanced fields can be mixed in with `raw_fields`:
 
 ```python
-from mc_datagen_py import DatagenProject, register_block
+from mc_datagen_py_crrc import DatagenProject, register_block
 
 project = DatagenProject("src/main/resources", "my_railway")
 register_block(
@@ -205,7 +205,7 @@ All writers refuse to overwrite existing files unless `overwrite=True`. JSON wri
 ```bash
 mc-datagen-py validate src/main/resources
 # or
-python -m mc_datagen_py.cli validate src/main/resources
+python -m mc_datagen_py_crrc.cli validate src/main/resources
 ```
 
 Validation parses every JSON file, checks block-definition resource IDs and required fields, and validates the typed CRRRC behaviour structure. Raw advanced nodes are checked for JSON compatibility and basic shape only; their schema must be validated by the target mod.

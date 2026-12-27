@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mc_datagen_py import (
+from mc_datagen_py_crrc import (
     Action, Behaviour, Condition, DatagenProject, State, StateMachine,
     Transition, Value, RawCondition, RawStatement, RawValue, block_model, blockstate,
     item_model, register_block, set_dual_light_status, when_powered,
