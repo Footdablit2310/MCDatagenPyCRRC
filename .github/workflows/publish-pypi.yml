@@ -25,7 +25,7 @@ jobs:
       - name: Check out release tag
         uses: actions/checkout@v4
         with:
-          ref: v${{ vars.VERSION }}
+          ref: ${{ vars.VERSION }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
